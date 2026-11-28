@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import type { WorkoutInput } from '@/backend/domain'
+import { kilogramsToPounds, poundsToKilograms } from '@/lib/frontend-data'
 import { Icon } from './Icon'
 
 const strengthExercisesByMuscle = {
@@ -34,14 +35,30 @@ const emptyStrengthExercise = (): StrengthExerciseDraft => ({
   sets: [{ reps: '', weightLb: '' }],
 })
 
-const poundsToKilograms = (pounds: number) => Math.round((pounds / 2.2046226218) * 1000) / 1000
-const kilogramsToPounds = (kilograms: number) => Math.round(kilograms * 2.2046226218 * 100) / 100
-
 function focusForMuscle(muscle: StrengthMuscle | '') {
   if (muscle === 'chest') return 'chest'
   if (muscle === 'legs' || muscle === 'glutes') return 'legs'
   if (muscle === 'core') return 'full-body'
   return 'arms'
+}
+
+function CopySetButton({ sets, onCopy }: {
+  sets: StrengthSetDraft[]
+  onCopy: (destination: number) => void
+}) {
+  const filled = (set?: StrengthSetDraft) => Boolean(set?.reps && set.weightLb)
+  const blank = sets.findIndex((set, i) => !set.reps && !set.weightLb && filled(sets[i - 1]))
+  const destination = blank < 0 ? sets.length : blank
+  return (
+    <button
+      type="button"
+      className="secondary copy-set"
+      disabled={destination >= 10 || !filled(sets[destination - 1])}
+      onClick={() => onCopy(destination)}
+    >
+      Copy previous set
+    </button>
+  )
 }
 
 export function StrengthExerciseBuilder({ draft }: { draft: WorkoutInput | null }) {
@@ -246,6 +263,13 @@ export function StrengthExerciseBuilder({ draft }: { draft: WorkoutInput | null 
                 </div>
               ))}
             </div>
+            <CopySetButton sets={exercise.sets} onCopy={(destination) => {
+              updateStrengthExercise(exerciseIndex, (current) => {
+                const sets = [...current.sets]
+                sets[destination] = { ...sets[destination - 1] }
+                return { ...current, sets }
+              })
+            }} />
           </section>
         ))}
         <button

@@ -107,17 +107,10 @@ export default function FriendsPanel({ api }: { api: ReturnType<typeof createFle
           <span className="friend-card-icon">
             <Icon name="users" />
           </span>
-          <h3>Bring your buddy.</h3>
-          <p>Share your code to connect. You’ll appear in each other’s friend list right away.</p>
-          <label htmlFor="own-friend-code">Your friend code</label>
+          <h3>Your friend code</h3>
+          <p>Share this code with a workout buddy.</p>
           <div className="friend-code-row">
-            <input
-              id="own-friend-code"
-              readOnly
-              value={data?.code ?? ''}
-              placeholder={loading ? 'Loading…' : 'Unavailable'}
-              onFocus={(event) => event.target.select()}
-            />
+            <code id="own-friend-code">{data?.code ?? (loading ? 'Loading…' : 'Unavailable')}</code>
             <button className="secondary" disabled={!data} onClick={() => void copyCode()}>
               Copy code
             </button>
@@ -127,33 +120,34 @@ export default function FriendsPanel({ api }: { api: ReturnType<typeof createFle
           <span className="friend-card-icon">
             <Icon name="plus" />
           </span>
-          <h3>A little stronger, together.</h3>
-          <p>Got a friend’s code? Add them to your circle.</p>
-          <label htmlFor="add-friend-code">Their friend code</label>
-          <input
-            id="add-friend-code"
-            value={code}
-            onChange={(event) => {
-              setCode(event.target.value)
-              setNotice('')
-              setError('')
-            }}
-            placeholder="e.g. A1B2C3D4E5F6"
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={32}
-            required
-            aria-describedby="friend-code-hint"
-          />
+          <h3>Add a friend</h3>
+          <label htmlFor="add-friend-code">Enter a friend’s code</label>
+          <div className="friend-add-row">
+            <input
+              id="add-friend-code"
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value)
+                setNotice('')
+                setError('')
+              }}
+              placeholder="e.g. A1B2C3D4E5F6"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={32}
+              required
+              aria-describedby="friend-code-hint"
+            />
+            <button
+              className="primary"
+              disabled={loading || busy || !data || !/^[a-fA-F0-9]{12}$/.test(code.trim())}
+            >
+              <Icon name="plus" />
+              {busy ? 'Adding friend…' : 'Add friend'}
+            </button>
+          </div>
           <small id="friend-code-hint">12 letters and numbers. No spaces needed.</small>
-          <button
-            className="primary"
-            disabled={loading || busy || !data || !/^[a-fA-F0-9]{12}$/.test(code.trim())}
-          >
-            <Icon name="plus" />
-            {busy ? 'Adding friend…' : 'Add friend'}
-          </button>
         </form>
       </div>
       {error && (

@@ -67,3 +67,6 @@ export function googleCalendarURL(event: CalendarEvent) {
       .replace(/\.\d{3}/, '')
   return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: event.title, dates: `${stamp(event.startsAt)}/${stamp(event.endsAt)}`, details: event.notes, ctz: event.timezone })}`
 }
+
+export const poundsToKilograms = (pounds: number) => Math.round((pounds / 2.2046226218) * 1000) / 1000
+export const kilogramsToPounds = (kilograms: number) => Math.round(kilograms * 2.2046226218 * 100) / 100

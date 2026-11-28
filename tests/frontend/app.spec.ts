@@ -291,7 +291,7 @@ async function setup(page: Page, onboarded = true) {
         workout = {
           ...body,
           id: crypto.randomUUID(),
-          exercises: [],
+          exercises: body.exercises ?? [],
           completedAt: new Date().toISOString(),
           localDate: dateKey(new Date(body.performedAt), profile.timezone),
           status: 'completed',
@@ -400,6 +400,23 @@ test('signup confirmation, errors and onboarding save real preferences', async (
   await expect(page.getByRole('button', { name: 'Log a workout' })).toBeVisible()
 })
 
+test('a home date opens that calendar day and legacy strength goals share one choice', async ({ page }) => {
+  const app = await setup(page)
+  app.profiles[alice].goals = ['get-stronger', 'build-muscle']
+  await page.goto('/')
+  await login(page)
+  const day = page.locator('.week-days button:not(.today)').first()
+  const dayNumber = await day.locator('strong').innerText()
+  await day.click()
+  const selected = page.locator('.calendar-grid button[aria-pressed="true"]')
+  await expect(selected.locator('b')).toHaveText(dayNumber)
+  await expect(selected).toBeFocused()
+  await page.getByRole('button', { name: 'Edit fitness preferences' }).click()
+  const goal = page.getByRole('button', { name: /Build strength and muscle/ })
+  await expect(goal).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.goal-grid button.selected')).toHaveCount(1)
+})
+
 test('workout retry survives reload, calendar and outfits persist, logout isolates accounts', async ({
   page,
 }, info) => {
@@ -450,7 +467,11 @@ test('workout retry survives reload, calendar and outfits persist, logout isolat
   await expect(page.getByText('100 / 500 XP')).toBeVisible()
   await page.screenshot({ path: info.outputPath('train.png'), fullPage: true })
   await page.getByRole('button', { name: 'Profile', exact: true }).click()
-  await expect(page.getByText('Private workout note', { exact: true })).toBeVisible()
+  const historyRow = page.locator('.workout-history article').filter({ hasText: 'Leg day' })
+  await historyRow.getByText('Workout details', { exact: true }).click()
+  await expect(historyRow).toContainText('Squat')
+  await expect(historyRow).toContainText('80 lb × 8 reps')
+  await expect(historyRow.getByText('Private workout note', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Plan a workout' }).click()
   await page.getByLabel('Workout title').fill('Tomorrow’s stretch')
   app.failCalendar = true
@@ -471,7 +492,9 @@ test('workout retry survives reload, calendar and outfits persist, logout isolat
   await page.getByRole('button', { name: 'Previous month' }).click()
   await page.getByRole('button', { name: /Bao/ }).click()
   await expect(page.getByRole('button', { name: /Bao/ })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Shop', exact: true }).click()
+  await page.getByRole('button', { name: 'Visit shop', exact: true }).click()
+  await expect(page.locator('.product-preview image')).toHaveCount(0)
+  await expect(page.locator('.product-card').filter({ hasText: 'Moss Tee' }).locator('.item-thumbnail path').first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Quiet Grove', exact: true })).toBeVisible() // Third catalog item is on page two.
   for (const [name, price] of [['Moss Tee', 120], ['Cloud Shoes', 100]] as const) {
     await page
@@ -553,6 +576,17 @@ test('strength logging builds, adds and removes per-set exercises', async ({ pag
   await page.getByLabel('Exercise 1 number of sets').fill('2')
   await expect(page.getByLabel(/Exercise 1 set .* weight in pounds/)).toHaveCount(2)
   await expect(page.getByLabel(/Exercise 1 set .* reps/)).toHaveCount(2)
+  const repeat = page.getByRole('button', { name: 'Copy previous set' })
+  await expect(repeat).toBeDisabled()
+  await page.getByLabel('Exercise 1 set 1 weight in pounds').fill('0')
+  await page.getByLabel('Exercise 1 set 1 reps').fill('12')
+  await repeat.click()
+  await expect(page.getByLabel('Exercise 1 set 2 reps')).toHaveValue('12')
+  await expect(page.getByLabel('Exercise 1 set 2 weight in pounds')).toHaveValue('0')
+  await page.getByLabel('Exercise 1 set 2 reps').fill('8')
+  await repeat.click()
+  await expect(page.getByLabel('Exercise 1 set 3 reps')).toHaveValue('8')
+  await expect(page.getByLabel('Exercise 1 set 1 reps')).toHaveValue('12')
   await page.getByRole('button', { name: 'Add another exercise' }).click()
   await expect(page.getByLabel('Exercise 2 muscle group')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Delete exercise 1' })).toBeEnabled()
@@ -679,10 +713,10 @@ test('friend codes connect accounts, survive reload and recover from errors', as
   await page.goto('/')
   await login(page)
   await page.getByRole('button', { name: 'Social', exact: true }).click()
-  await expect(page.getByLabel('Your friend code', { exact: true })).toHaveValue('AAAAAAAAAAAA')
+  await expect(page.locator('#own-friend-code')).toHaveText('AAAAAAAAAAAA')
   await expect(page.getByText('Your circle starts with one friend.')).toBeVisible()
   await page.screenshot({ path: info.outputPath('friends-empty.png'), fullPage: true })
-  const input = page.getByLabel('Their friend code')
+  const input = page.getByLabel('Enter a friend’s code')
   const add = page.getByRole('button', { name: 'Add friend', exact: true })
   await input.fill('short')
   await expect(add).toBeDisabled()
@@ -714,7 +748,7 @@ test('friend codes connect accounts, survive reload and recover from errors', as
   await page.getByRole('button', { name: /Log out/ }).click()
   await login(page, 'bob@example.test')
   await page.getByRole('button', { name: 'Social', exact: true }).click()
-  await expect(page.getByLabel('Your friend code', { exact: true })).toHaveValue('BBBBBBBBBBBB')
+  await expect(page.locator('#own-friend-code')).toHaveText('BBBBBBBBBBBB')
   await expect(page.locator('.friend-person')).toContainText('Alice')
   await expect(page.locator('.friend-person')).not.toContainText('Bob')
   app.failFriends = true

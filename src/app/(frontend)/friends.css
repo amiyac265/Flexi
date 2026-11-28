@@ -91,11 +91,12 @@
 }
 .friend-code-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
 }
-.friend-code-row input {
+.friend-code-row code {
+  user-select: all;
   font-size: 18px;
   letter-spacing: 0.15em;
 }
@@ -105,9 +106,17 @@
   color: #756b7d;
   font-size: 11px;
 }
+.friend-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.friend-add-row input {
+  flex: 1 1 14ch;
+}
 .friend-add-card .primary {
-  margin: 16px 0 0;
-  width: 100%;
+  margin: 0;
+  width: auto;
   justify-content: center;
 }
 .friends-panel button:disabled {
@@ -260,7 +269,7 @@
   .friends-list-heading p {
     margin: 0 0 16px;
   }
-  .friend-code-row input {
+  .friend-code-row code {
     font-size: 16px;
   }
 }

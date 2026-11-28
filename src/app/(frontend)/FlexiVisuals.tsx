@@ -174,6 +174,33 @@ export function FittedAvatar({
   )
 }
 
+// The garment paths use the avatar's 100 × 100 coordinate system. Frame each
+// piece around its own artwork when the catalog displays it on its own.
+const accessoryFrames: Record<string, string> = {
+  'off-duty-cap': '26 3 54 31',
+  'hydration-buddy': '60 39 28 31',
+  'find-your-flow-mat': '57 36 31 38',
+  'training-cape': '16 30 68 60',
+  'pulse-headband': '27 10 46 21',
+}
+
+export function ItemThumbnail({ item }: { item: ShopItem }) {
+  if (item.slot === 'background') {
+    return <div className="scene-thumbnail" style={{
+      background: `linear-gradient(145deg, ${item.primaryColor}, ${item.accentColor})`,
+    }} />
+  }
+  const frames = { top: '20 29 60 43', bottom: '22 54 56 31', shoes: '17 75 66 26' }
+  const frame = item.slot === 'accessory'
+    ? accessoryFrames[item.styleKey] ?? '10 37 80 32'
+    : frames[item.slot]
+  return (
+    <svg className="item-thumbnail" viewBox={frame} aria-hidden="true">
+      <GarmentLayer item={item} />
+    </svg>
+  )
+}
+
 function GarmentLayer({ item }: { item: ShopItem }) {
   if (item.slot === 'top')
     return (

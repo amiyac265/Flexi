@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Icon, FittedAvatar, type ShopItem, type Equipped } from './FlexiVisuals'
+import { Icon, FittedAvatar, ItemThumbnail, type ShopItem, type Equipped } from './FlexiVisuals'
 import './shop.css'
 
 export default function ShopTab({
@@ -155,7 +155,7 @@ export default function ShopTab({
         {visible.map((item) => (
           <article className="product-card" key={item.id}>
             <div className="product-preview">
-              <FittedAvatar avatar="bunny" evolved items={items} equipped={{}} preview={item} />
+              <ItemThumbnail item={item} />
             </div>
             <div className="product-meta">
               <span className="acquisition free">

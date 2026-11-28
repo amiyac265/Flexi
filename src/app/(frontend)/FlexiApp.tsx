@@ -12,13 +12,12 @@ import {
   type Progress,
 } from '@/backend/domain'
 import type { UserProfile, WorkoutLog, CalendarEvent } from '@/backend/data'
-import { eventOnDay, googleCalendarURL, localDateTime, zonedInstant } from '@/lib/frontend-data'
+import { eventOnDay, googleCalendarURL, kilogramsToPounds, localDateTime, zonedInstant } from '@/lib/frontend-data'
 import { useFlexi, useCalendar, messageFor } from './use-flexi'
 import AuthPanel from './AuthPanel'
 import { Icon } from './Icon'
 import { useDialog } from './use-dialog'
 import {
-  isCardioActivity,
   WorkoutModal,
   WorkoutTypeModal,
   workoutInputFromForm,
@@ -154,6 +153,7 @@ function SignedInApp({ userId, players }: { userId: string; players: Leaderboard
   const [calendarDraft, setCalendarDraft] = useState(() =>
     readDraft(userId, 'calendar', calendarInput),
   )
+  const [calendarDay, setCalendarDay] = useState<string | null>(null)
   const [scheduleDate, setScheduleDate] = useState('')
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [formError, setFormError] = useState('')
@@ -344,7 +344,10 @@ function SignedInApp({ userId, players }: { userId: string; players: Leaderboard
         <button
           className="header-avatar"
           aria-label="Open your profile"
-          onClick={() => setTab('profile')}
+          onClick={() => {
+            setCalendarDay(null)
+            setTab('profile')
+          }}
         >
           <AvatarArt avatar={avatar.key} />
         </button>
@@ -382,7 +385,10 @@ function SignedInApp({ userId, players }: { userId: string; players: Leaderboard
               history={history}
               onWorkout={() => setWorkoutTypeOpen(true)}
               train={train}
-              onProfile={() => setTab('profile')}
+              onCalendar={(date) => {
+                setCalendarDay(date)
+                setTab('profile')
+              }}
               onSocial={() => setTab('social')}
               onSchedule={(date) => {
                 setScheduleDate(date)
@@ -407,6 +413,11 @@ function SignedInApp({ userId, players }: { userId: string; players: Leaderboard
               history={history}
               api={api}
               revision={calendarRevision}
+              calendarDay={calendarDay}
+              onShop={() => {
+                setTab('shop')
+                window.scrollTo(0, 0)
+              }}
               onSchedule={(date) => {
                 setScheduleDate(date)
                 setScheduleOpen(true)
@@ -470,7 +481,10 @@ function SignedInApp({ userId, players }: { userId: string; players: Leaderboard
               key={item}
               aria-current={tab === item ? 'page' : undefined}
               className={tab === item ? 'active' : ''}
-              onClick={() => setTab(item)}
+              onClick={() => {
+                setCalendarDay(null)
+                setTab(item)
+              }}
             >
               <Icon
                 name={
@@ -549,7 +563,7 @@ function HomeTab({
   history,
   onWorkout,
   train,
-  onProfile,
+  onCalendar,
   onSocial,
   onSchedule,
 }: {
@@ -563,7 +577,7 @@ function HomeTab({
   history: WorkoutLog[]
   onWorkout: () => void
   train: Train
-  onProfile: () => void
+  onCalendar: (date: string) => void
   onSocial: () => void
   onSchedule: (date: string) => void
 }) {
@@ -582,7 +596,8 @@ function HomeTab({
     month: 'long',
     day: 'numeric',
   })
-  const planDate = nextPlan ? addDays(dateKey(new Date(nextPlan.startsAt), zone), 1) : today
+  const calendarDate = nextPlan ? dateKey(new Date(nextPlan.startsAt), zone) : today
+  const planDate = nextPlan ? addDays(calendarDate, 1) : today
   return (
     <div className="home-page">
       <section className="home-heading">
@@ -616,7 +631,7 @@ function HomeTab({
                   type="button"
                   className={`day ${date === today ? 'today' : ''} ${complete ? 'complete' : ''}`}
                   aria-label={`${formatShortDate(date)}, ${complete ? 'workout complete' : planned ? 'workout planned' : 'view day'}`}
-                  onClick={onProfile}
+                  onClick={() => onCalendar(date)}
                 >
                   <span>{WEEKDAY_LABELS[index]}</span>
                   <strong>{Number(date.slice(8))}</strong>
@@ -774,7 +789,7 @@ function HomeTab({
               <p className="home-eyebrow">MAKE TIME FOR YOU</p>
               <h2>Your next little step</h2>
             </div>
-            <button className="text-button" type="button" onClick={onProfile}>
+            <button className="text-button" type="button" onClick={() => onCalendar(calendarDate)}>
               View calendar <Icon name="arrow" size={16} />
             </button>
           </div>
@@ -819,6 +834,7 @@ function HomeTab({
                     {workoutKind(workout)} <i /> {workout.durationMinutes} min <i />{' '}
                     {formatShortDate(workout.localDate)}
                   </span>
+                  <WorkoutDetails workout={workout} />
                 </div>
                 <span className="completed-check" aria-label="Completed">
                   <Icon name="check" size={17} />
@@ -861,7 +877,7 @@ function SocialTab({ players, api }: { players: LeaderboardPlayer[]; api: Return
         <div>
           <span className="eyebrow">SOCIAL</span>
           <h1>Stronger together.</h1>
-          <p>Build your circle, one workout buddy at a time.</p>
+          <p>Connect with a workout buddy by exchanging friend codes below.</p>
         </div>
         <span className="level-badge">FIND YOUR PEOPLE</span>
       </header>
@@ -873,15 +889,6 @@ function SocialTab({ players, api }: { players: LeaderboardPlayer[]; api: Return
           <div>
             <b>{players.length}</b>
             <small>Featured athletes</small>
-          </div>
-        </article>
-        <article>
-          <span>
-            <Icon name="users" />
-          </span>
-          <div>
-            <b>Friend codes</b>
-            <small>Grow your circle</small>
           </div>
         </article>
         <article>
@@ -964,6 +971,8 @@ function ProfileTab({
   history,
   api,
   revision,
+  calendarDay,
+  onShop,
   onSchedule,
   shopItems,
   owned,
@@ -986,6 +995,8 @@ function ProfileTab({
   history: WorkoutLog[]
   api: ReturnType<typeof createFlexiAPI>
   revision: number
+  calendarDay: string | null
+  onShop: () => void
   onSchedule: (date: string) => void
   shopItems: ShopItem[]
   owned: string[]
@@ -1034,6 +1045,7 @@ function ProfileTab({
         </article>
       </div>
       <MiniCalendar
+        initialDay={calendarDay}
         history={history}
         api={api}
         revision={revision}
@@ -1061,6 +1073,7 @@ function ProfileTab({
         </div>
       </div>
       <ClosetPanel
+        onShop={onShop}
         items={shopItems}
         owned={owned}
         equipped={equipped}
@@ -1090,7 +1103,7 @@ function ProfileTab({
           {profile.weeklyGoal} active days per week · {profile.timezone}
         </p>
         <p>
-          {profile.goals
+          {displayGoals(profile.goals)
             .map((goal) => goalOptions.find((option) => option[0] === goal)?.[1] ?? goal)
             .join(' · ')}
         </p>
@@ -1185,6 +1198,7 @@ function formatPlanWhen(event: CalendarEvent, zone: string) {
 }
 
 function MiniCalendar({
+  initialDay,
   history,
   api,
   revision,
@@ -1196,12 +1210,17 @@ function MiniCalendar({
   api: ReturnType<typeof createFlexiAPI>
   revision: number
   zone: string
+  initialDay: string | null
   onSchedule: (date: string) => void
   onCalendarChange: (id: string, status: 'completed' | 'cancelled') => void
 }) {
   const today = dateKey(new Date(), zone)
-  const [month, setMonth] = useState(today.slice(0, 7))
-  const [selected, setSelected] = useState(today)
+  const [month, setMonth] = useState((initialDay ?? today).slice(0, 7))
+  const [selected, setSelected] = useState(initialDay ?? today)
+  const entryDayButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (initialDay) entryDayButton.current?.focus()
+  }, [initialDay])
   const calendar = useCalendar(api, month, zone, revision)
   const first = new Date(`${month}-01T12:00:00Z`),
     year = first.getUTCFullYear(),
@@ -1250,6 +1269,7 @@ function MiniCalendar({
             <button
               type="button"
               key={date}
+              ref={date === initialDay ? entryDayButton : undefined}
               aria-label={`${date}${completed ? ', workout complete' : ''}${scheduled ? ', scheduled workout' : ''}`}
               aria-pressed={activeDay === date}
               className={`${date === today ? 'today' : ''} ${completed ? 'completed' : ''} ${scheduled ? 'scheduled' : ''} ${activeDay === date ? 'selected-day' : ''}`}
@@ -1305,8 +1325,9 @@ function MiniCalendar({
             <div>
               <b>{workout.title}</b>
               <small>
-                Logged · {workout.durationMinutes} minutes · {workout.focusArea}
+                Logged · {workout.durationMinutes} minutes
               </small>
+              <WorkoutDetails workout={workout} />
             </div>
             <Icon name="check" />
           </article>
@@ -1343,6 +1364,43 @@ function MiniCalendar({
   )
 }
 
+function WorkoutDetails({ workout }: { workout: WorkoutLog }) {
+  const metrics = [
+    workout.sport ?? workoutKind(workout),
+    `${workout.durationMinutes} min`,
+    workout.distance != null && workout.distanceUnit && `${workout.distance} ${workout.distanceUnit}`,
+    workout.intensity,
+    workout.activity === 'strength' && workout.focusArea,
+  ].filter(Boolean)
+
+  return (
+    <details className="workout-details">
+      <summary aria-label={`Workout details for ${workout.title}`}>Workout details</summary>
+      <p>{metrics.join(' · ')}</p>
+      {workout.exercises.map((exercise, index) => (
+        <div key={index}>
+          <strong>{exercise.name}</strong>
+          {exercise.setDetails?.length ? (
+            <ol>
+              {exercise.setDetails.map((set, i) => (
+                <li key={i}>{kilogramsToPounds(set.weightKg)} lb × {set.reps} reps</li>
+              ))}
+            </ol>
+          ) : (
+            <p>{[
+              exercise.sets != null && `${exercise.sets} sets`,
+              exercise.reps != null && `${exercise.reps} reps`,
+              exercise.weightKg != null && `${kilogramsToPounds(exercise.weightKg)} lb`,
+            ].filter(Boolean).join(' · ')}</p>
+          )}
+          {exercise.durationSeconds != null && <p>{exercise.durationSeconds} seconds</p>}
+        </div>
+      ))}
+      {workout.notes && <p>{workout.notes}</p>}
+    </details>
+  )
+}
+
 function WorkoutHistory({
   history,
   zone,
@@ -1367,15 +1425,8 @@ function WorkoutHistory({
             <b>{workout.title}</b>
             <small>
               {formatTime(workout.performedAt, zone)} · {workout.durationMinutes} minutes
-              {workout.distance && workout.distanceUnit
-                ? ` · ${workout.distance} ${workout.distanceUnit}`
-                : ''}
-              {workout.intensity ? ` · ${workout.intensity}` : ''}
-              {!isCardioActivity(workout.activity) && workout.activity !== 'sports'
-                ? ` · ${workout.focusArea}`
-                : ''}
             </small>
-            {workout.notes && <p>{workout.notes}</p>}
+            <WorkoutDetails workout={workout} />
           </div>
           {confirmId === workout.id ? (
             <div className="history-actions">
@@ -1407,12 +1458,14 @@ function WorkoutHistory({
 }
 
 function ClosetPanel({
+  onShop,
   items,
   owned,
   equipped,
   onEquip,
   onRemove,
 }: {
+  onShop: () => void
   items: ShopItem[]
   owned: string[]
   equipped: Equipped
@@ -1428,6 +1481,7 @@ function ClosetPanel({
           <h2>Mix, match, and equip</h2>
         </div>
         <span>{owned.length} owned</span>
+        <button type="button" className="secondary" onClick={onShop}>Visit shop</button>
       </div>
       <div className="closet-groups">
         {categories.map((slot) => {
@@ -1612,13 +1666,16 @@ function ScheduleModal({
 }
 
 const goalOptions = [
-  ['build-muscle', 'Build muscle', 'Grow size and definition'],
-  ['get-stronger', 'Get stronger', 'Improve your major lifts'],
+  ['build-muscle', 'Build strength and muscle', 'Get stronger with resistance training'],
   ['lose-weight', 'Lose weight', 'Build sustainable movement habits'],
   ['improve-endurance', 'Improve endurance', 'Move longer with more energy'],
   ['stay-consistent', 'Stay consistent', 'Create a routine that sticks'],
   ['move-better', 'Move better', 'Improve mobility and flexibility'],
 ] as const
+
+function displayGoals(goals: OnboardingInput['goals']) {
+  return [...new Set(goals.map((goal) => goal === 'get-stronger' ? 'build-muscle' : goal))]
+}
 
 function Onboarding({
   profile,
@@ -1632,7 +1689,7 @@ function Onboarding({
   onCancel: () => void
 }) {
   const [step, setStep] = useState(1)
-  const [goals, setGoals] = useState<OnboardingInput['goals']>(profile.goals)
+  const [goals, setGoals] = useState<OnboardingInput['goals']>(() => displayGoals(profile.goals))
   const [experience, setExperience] = useState<OnboardingInput['experienceLevel']>(
     profile.experienceLevel,
   )
@@ -1697,6 +1754,7 @@ function Onboarding({
                   <button
                     type="button"
                     key={value}
+                    aria-pressed={goals.includes(value)}
                     className={goals.includes(value) ? 'selected' : ''}
                     onClick={() =>
                       setGoals((current) =>
@@ -1720,13 +1778,14 @@ function Onboarding({
               <p>There&apos;s no wrong answer. Flexi meets you exactly where you are.</p>
               <div className="choice-stack">
                 {[
-                  ['beginner', 'Beginner', 'I’m new or getting back into fitness'],
-                  ['intermediate', 'Intermediate', 'I train regularly and know the basics'],
-                  ['advanced', 'Advanced', 'I’m experienced and train with structure'],
+                  ['beginner', 'Beginner', 'I’m learning the movements and how to put a workout together.'],
+                  ['intermediate', 'Intermediate', 'I can follow a routine on my own and know when to increase the difficulty.'],
+                  ['advanced', 'Advanced', 'I adjust my training volume and intensity to work toward specific goals.'],
                 ].map(([value, title, description]) => (
                   <button
                     type="button"
                     key={value}
+                    aria-pressed={experience === value}
                     className={experience === value ? 'selected' : ''}
                     onClick={() => setExperience(value as OnboardingInput['experienceLevel'])}
                   >
